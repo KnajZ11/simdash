@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NativeModules } from 'react-native';
 import Constants from 'expo-constants';
 
+import type { SocketDiagEvent } from './diag/diagnostics';
 import {
   resolveTelemetryUrl,
   type Electronics,
@@ -63,8 +64,13 @@ function resolveServerUrl(savedUrl?: string | null): string {
  * отвечает, хук молча переподключается раз в 2 секунды — экран при этом
  * показывает прочерки, а не последние старые цифры.
  */
-export function useTelemetry(savedUrl?: string | null): TelemetryState {
+export function useTelemetry(
+  savedUrl?: string | null,
+  onDiag?: (event: SocketDiagEvent) => void,
+): TelemetryState {
   const [link, setLink] = useState<Link>('connecting');
+  const onDiagRef = useRef(onDiag);
+  onDiagRef.current = onDiag;
   const [sample, setSample] = useState<Sample | null>(null);
   const [gameId, setGameId] = useState<string | null>(null);
   const [electronics, setElectronics] = useState<Electronics | null>(null);
@@ -92,10 +98,25 @@ export function useTelemetry(savedUrl?: string | null): TelemetryState {
       if (closed) return;
       setLink('connecting');
 
-      socket = new WebSocket(url);
+      try {
+        socket = new WebSocket(url);
+      } catch (error) {
+        onDiagRef.current?.({
+          type: 'close',
+          url,
+          code: 0,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+        setLink('offline');
+        retry = setTimeout(connect, RETRY);
+        return;
+      }
 
       socket.onopen = () => {
-        if (!closed) setLink('live');
+        if (!closed) {
+          setLink('live');
+          onDiagRef.current?.({ type: 'open', url });
+        }
       };
 
       socket.onmessage = (event) => {
@@ -105,6 +126,7 @@ export function useTelemetry(savedUrl?: string | null): TelemetryState {
         try {
           message = JSON.parse(String(event.data));
         } catch {
+          onDiagRef.current?.({ type: 'bad-message', url });
           return;
         }
 
@@ -134,8 +156,14 @@ export function useTelemetry(savedUrl?: string | null): TelemetryState {
         socket?.close();
       };
 
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (closed) return;
+        onDiagRef.current?.({
+          type: 'close',
+          url,
+          code: event.code,
+          reason: event.reason,
+        });
         // Цифры с прошлого круга на приборке опаснее пустоты: стираем.
         setLink('offline');
         setSample(null);

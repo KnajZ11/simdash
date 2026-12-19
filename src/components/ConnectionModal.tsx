@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDiag } from '../diag/DiagProvider';
 import { discoverServer } from '../discovery';
 import { parsePairingCode } from '../serverAddress';
 import { colors } from '../theme';
@@ -48,6 +49,7 @@ type Props = {
 
 export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
   const insets = useSafeAreaInsets();
+  const { log, recordError, setDiscovery } = useDiag();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(false);
   const [manual, setManual] = useState('');
@@ -69,11 +71,13 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
     setSearching(true);
     setError(null);
     setSearchNote('Смотрю адреса в сети…');
+    setDiscovery('searching', 'Поиск ПК с экрана подключения');
 
     try {
       const ip = (await Network.getIpAddressAsync()).trim();
       if (!ip || ip === '0.0.0.0') {
         setError(NO_NETWORK);
+        setDiscovery('error', 'Не удалось получить IP телефона — проверьте Wi-Fi или USB-модем');
         return;
       }
 
@@ -87,18 +91,24 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
       });
 
       if (found) {
+        setDiscovery('found', found.url);
         onConnect(found.url);
         return;
       }
       setError(NOT_FOUND);
+      setDiscovery('not-found', NOT_FOUND);
     } catch (reason) {
       console.warn('автопоиск ПК не удался', reason);
       setError(SEARCH_FAILED);
+      setDiscovery(
+        'error',
+        `Поиск ПК не удался: ${reason instanceof Error ? reason.message : String(reason)}`,
+      );
     } finally {
       searchingRef.current = false;
       setSearching(false);
     }
-  }, [onConnect]);
+  }, [onConnect, setDiscovery]);
 
   // Открыли экран, а связи нет — сразу ищем ПК сами, без нажатий.
   useEffect(() => {
@@ -115,6 +125,7 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
         const next = await requestPermission();
         if (!next.granted) {
           setError(CAMERA_DENIED);
+          log('warn', 'Камера не разрешена для сканирования QR');
           return;
         }
       }
@@ -123,6 +134,9 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
     } catch (reason) {
       console.warn('камера не открылась', reason);
       setError(CAMERA_FAILED);
+      recordError(
+        `Камера не открылась: ${reason instanceof Error ? reason.message : String(reason)}`,
+      );
     }
   };
 
@@ -134,6 +148,7 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
     const parsed = parsePairingCode(raw);
     if (!parsed) {
       setError(INVALID_QR);
+      log('warn', 'Отсканирован не QR сервера SIMDASH');
       return;
     }
 
@@ -144,6 +159,7 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
     const parsed = parsePairingCode(manual);
     if (!parsed) {
       setError(INVALID_MANUAL);
+      log('warn', 'Введён адрес сервера в неверном формате');
       return;
     }
     onConnect(parsed);

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -386,9 +387,13 @@ function linkLabel(link: TelemetryState['link']): { text: string; color: string 
 export function DashboardScreen({
   telemetry,
   onOpenConnection,
+  onOpenDiagnostics,
+  onOpenSettings,
 }: {
   telemetry: TelemetryState;
   onOpenConnection: () => void;
+  onOpenDiagnostics: () => void;
+  onOpenSettings: () => void;
 }) {
   const data = telemetry.sample;
   const link = linkLabel(telemetry.link);
@@ -408,6 +413,45 @@ export function DashboardScreen({
       </View>
 
       <FuelStrip fuel={data?.fuel} />
+
+      <View style={styles.quickTiles}>
+        <Pressable
+          onPress={onOpenDiagnostics}
+          accessibilityRole="button"
+          accessibilityLabel="Диагностика"
+          style={({ pressed }) => [styles.quickTile, pressed && styles.quickPressed]}
+        >
+          <View style={styles.quickTileTop}>
+            <Ionicons name="pulse-outline" size={17} color={colors.accent} />
+            <Text style={styles.quickTileTitle}>Диагностика</Text>
+          </View>
+          <View style={styles.quickTileNoteRow}>
+            <View style={[styles.quickDot, { backgroundColor: link.color }]} />
+            <Text style={styles.quickTileNote} numberOfLines={1}>
+              {telemetry.link === 'live'
+                ? telemetry.sample
+                  ? 'Связь в норме'
+                  : 'ПК на связи'
+                : 'Проверить связь и журнал'}
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          onPress={onOpenSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Настройки"
+          style={({ pressed }) => [styles.quickTile, pressed && styles.quickPressed]}
+        >
+          <View style={styles.quickTileTop}>
+            <Ionicons name="settings-outline" size={17} color={colors.textDim} />
+            <Text style={styles.quickTileTitle}>Настройки</Text>
+          </View>
+          <Text style={styles.quickTileNote} numberOfLines={1}>
+            Подключение и отчёты
+          </Text>
+        </Pressable>
+      </View>
 
       <View style={styles.footer}>
         <View style={styles.footerLeft}>
@@ -598,6 +642,50 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 1,
     minWidth: 0,
+  },
+  quickTiles: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  quickTile: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+    gap: 4,
+  },
+  quickPressed: {
+    opacity: 0.65,
+  },
+  quickTileTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  quickTileTitle: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  quickTileNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  quickDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  quickTileNote: {
+    color: colors.textDim,
+    fontSize: 11,
+    lineHeight: 15,
+    flexShrink: 1,
   },
   fuel: {
     flexDirection: 'row',

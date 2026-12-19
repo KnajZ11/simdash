@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import { Modal, PanResponder, StyleSheet, View } from 'react-native';
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
@@ -9,12 +9,15 @@ import {
 import { loadServerUrl, saveServerUrl } from './src/addressStore';
 import { ConnectionModal } from './src/components/ConnectionModal';
 import { TabBar } from './src/components/TabBar';
+import { DiagProvider, useDiag } from './src/diag/DiagProvider';
 import { TABS, type TabId } from './src/navigation';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { DamageScreen } from './src/screens/DamageScreen';
+import { DiagnosticsScreen } from './src/screens/DiagnosticsScreen';
 import { FuelScreen } from './src/screens/FuelScreen';
 import { PitScreen } from './src/screens/PitScreen';
 import { RivalsScreen } from './src/screens/RivalsScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TyresScreen } from './src/screens/TyresScreen';
 import { colors } from './src/theme';
 import { useAutoConnect } from './src/useAutoConnect';
@@ -23,7 +26,9 @@ import { useTelemetry } from './src/useTelemetry';
 export default function App() {
   return (
     <SafeAreaProvider>
-      <Root />
+      <DiagProvider>
+        <Root />
+      </DiagProvider>
     </SafeAreaProvider>
   );
 }
@@ -50,8 +55,11 @@ function Root() {
   const [tab, setTab] = useState<TabId>('dash');
   const [savedUrl, setSavedUrl] = useState<string | null>(null);
   const [connectionOpen, setConnectionOpen] = useState(false);
+  const [overlay, setOverlay] = useState<'settings' | 'diagnostics' | null>(null);
+  const [diagFrom, setDiagFrom] = useState<'home' | 'settings'>('home');
   const insets = useSafeAreaInsets();
-  const telemetry = useTelemetry(savedUrl);
+  const diag = useDiag();
+  const telemetry = useTelemetry(savedUrl, diag.onTelemetryEvent);
 
   useEffect(() => {
     let active = true;
@@ -64,13 +72,25 @@ function Root() {
   }, []);
 
   const connectTo = (url: string) => {
+    diag.log('info', `Выбран адрес сервера: ${url}`);
     setSavedUrl(url);
     setConnectionOpen(false);
     void saveServerUrl(url);
   };
 
-  // Адрес из бандла/файла не ответил — ищем ПК в сети сами и переключаемся.
-  useAutoConnect({ enabled: telemetry.link === 'offline', onFound: connectTo });
+  const openDiagnostics = (from: 'home' | 'settings') => {
+    setDiagFrom(from);
+    setOverlay('diagnostics');
+  };
+
+  const closeDiagnostics = () => {
+    setOverlay(diagFrom === 'settings' ? 'settings' : null);
+  };
+
+  // Пока связи нет (включая повторные попытки connecting→offline), ищем ПК
+  // в сети сами. Раньше условие link === 'offline' сбрасывало таймер поиска
+  // на каждой попытке переподключения раз в 2 с, и автопоиск не срабатывал.
+  useAutoConnect({ enabled: telemetry.link !== 'live', onFound: connectTo });
 
   const swipe = useRef(
     PanResponder.create({
@@ -93,6 +113,8 @@ function Root() {
           <DashboardScreen
             telemetry={telemetry}
             onOpenConnection={() => setConnectionOpen(true)}
+            onOpenDiagnostics={() => openDiagnostics('home')}
+            onOpenSettings={() => setOverlay('settings')}
           />
         ) : null}
         {tab === 'fuel' ? <FuelScreen /> : null}
@@ -109,6 +131,30 @@ function Root() {
           onConnect={connectTo}
           onClose={() => setConnectionOpen(false)}
         />
+      ) : null}
+      {overlay ? (
+        <Modal
+          visible
+          animationType="slide"
+          statusBarTranslucent
+          onRequestClose={() => {
+            if (overlay === 'diagnostics') closeDiagnostics();
+            else setOverlay(null);
+          }}
+        >
+          {overlay === 'settings' ? (
+            <SettingsScreen
+              onClose={() => setOverlay(null)}
+              onOpenDiagnostics={() => openDiagnostics('settings')}
+              onOpenConnection={() => {
+                setOverlay(null);
+                setConnectionOpen(true);
+              }}
+            />
+          ) : (
+            <DiagnosticsScreen telemetry={telemetry} onClose={closeDiagnostics} />
+          )}
+        </Modal>
       ) : null}
     </View>
   );
