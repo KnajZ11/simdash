@@ -298,6 +298,18 @@ export function tyreState(temperature: number | undefined): TempState | null {
   return 'ok';
 }
 
+/** Температура шины как в HUD: одно значение, один знак после точки. */
+export function formatTyreTemperature(value: number | undefined): string | undefined {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  return value.toFixed(1);
+}
+
+/** Давление шины: `25.5psi` — число и единица без пробела, как в HUD. */
+export function formatTyrePressure(value: number | undefined): string | undefined {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  return `${value.toFixed(1)}psi`;
+}
+
 /**
  * Заполнение полосы шины: 20 °C — пусто, 120 °C — полная. Полоса нужна,
  * чтобы прогрев было видно боковым зрением, не читая цифру.
