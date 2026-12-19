@@ -1,0 +1,453 @@
+/**
+ * Экран «Подключение к ПК»: автопоиск сервера в сети, QR с экрана сервера
+ * телеметрии или ручной ввод адреса. Сюда попадают тапом по строке связи
+ * в подвале приборки.
+ */
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import * as Network from 'expo-network';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { discoverServer } from '../discovery';
+import { parsePairingCode } from '../serverAddress';
+import { colors } from '../theme';
+import type { Link } from '../telemetry';
+
+const INVALID_QR =
+  'Это не QR сервера SIMDASH. Нужен QR с экрана сервера на ПК или адрес вида 192.168.1.5:8088.';
+const INVALID_MANUAL =
+  'Адрес не распознан. Пример: 192.168.1.5:8088 или ws://192.168.1.5:8088.';
+const CAMERA_DENIED =
+  'Камера не разрешена. Разрешите доступ в настройках телефона или введите адрес вручную.';
+const CAMERA_FAILED = 'Камера недоступна. Введите адрес вручную.';
+const NO_NETWORK =
+  'Телефон не в сети. Включите Wi-Fi или USB-модем и нажмите «Найти ПК» ещё раз.';
+const NOT_FOUND =
+  'ПК не найден в сети. Проверьте, что на ПК запущен SIMDASH-Server.exe и разрешён доступ к сети. Или отсканируйте QR с экрана ПК.';
+const SEARCH_FAILED =
+  'Не удалось выполнить поиск. Проверьте Wi-Fi или USB-модем и нажмите «Найти ПК» ещё раз.';
+
+type Props = {
+  /** Адрес, к которому приложение подключено сейчас (или пытается). */
+  url: string;
+  link: Link;
+  onConnect: (url: string) => void;
+  onClose: () => void;
+};
+
+export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
+  const insets = useSafeAreaInsets();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanning, setScanning] = useState(false);
+  const [manual, setManual] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchNote, setSearchNote] = useState('Смотрю адреса в сети…');
+  const lastScanned = useRef<string | null>(null);
+  const searchingRef = useRef(false);
+
+  const findPc = useCallback(async () => {
+    if (searchingRef.current) return;
+
+    if (Platform.OS === 'web') {
+      setError('Автопоиск работает в Android-приложении. Здесь отсканируйте QR или введите адрес вручную.');
+      return;
+    }
+
+    searchingRef.current = true;
+    setSearching(true);
+    setError(null);
+    setSearchNote('Смотрю адреса в сети…');
+
+    try {
+      const ip = (await Network.getIpAddressAsync()).trim();
+      if (!ip || ip === '0.0.0.0') {
+        setError(NO_NETWORK);
+        return;
+      }
+
+      const found = await discoverServer({
+        localIp: ip,
+        onProgress: (checked, total) => {
+          if (checked === total || checked % 64 === 0) {
+            setSearchNote(`Проверено ${checked} из ${total} адресов…`);
+          }
+        },
+      });
+
+      if (found) {
+        onConnect(found.url);
+        return;
+      }
+      setError(NOT_FOUND);
+    } catch (reason) {
+      console.warn('автопоиск ПК не удался', reason);
+      setError(SEARCH_FAILED);
+    } finally {
+      searchingRef.current = false;
+      setSearching(false);
+    }
+  }, [onConnect]);
+
+  // Открыли экран, а связи нет — сразу ищем ПК сами, без нажатий.
+  useEffect(() => {
+    if (link === 'live' || Platform.OS === 'web') return;
+    void findPc();
+    // Автопоиск только при открытии экрана; дальше — кнопка или QR.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const startScan = async () => {
+    setError(null);
+    try {
+      if (!permission?.granted) {
+        const next = await requestPermission();
+        if (!next.granted) {
+          setError(CAMERA_DENIED);
+          return;
+        }
+      }
+      lastScanned.current = null;
+      setScanning(true);
+    } catch (reason) {
+      console.warn('камера не открылась', reason);
+      setError(CAMERA_FAILED);
+    }
+  };
+
+  const handleBarcode = (result: BarcodeScanningResult) => {
+    const raw = result.data.trim();
+    if (!raw || raw === lastScanned.current) return;
+    lastScanned.current = raw;
+
+    const parsed = parsePairingCode(raw);
+    if (!parsed) {
+      setError(INVALID_QR);
+      return;
+    }
+
+    onConnect(parsed);
+  };
+
+  const connectManual = () => {
+    const parsed = parsePairingCode(manual);
+    if (!parsed) {
+      setError(INVALID_MANUAL);
+      return;
+    }
+    onConnect(parsed);
+  };
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView
+        style={styles.root}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.header}>
+            <Text style={styles.title}>Подключение к ПК</Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Закрыть"
+              style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.closeText}>Закрыть</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.label}>ТЕКУЩИЙ АДРЕС</Text>
+            <Text style={styles.address} selectable>
+              {url}
+            </Text>
+            <Text style={styles.status}>
+              {link === 'live'
+                ? 'ПК на связи'
+                : link === 'connecting'
+                  ? 'идёт подключение…'
+                  : 'ПК не отвечает'}
+            </Text>
+          </View>
+
+          <View style={styles.steps}>
+            <Text style={styles.stepsTitle}>КАК ПОДКЛЮЧИТЬ</Text>
+            <Text style={styles.step}>
+              1. На ПК запустите SIMDASH-Server.exe из архива SIMDASH-Server-win64 — откроется
+              страница с QR. Node.js ставить не нужно.
+            </Text>
+            <Text style={styles.step}>
+              2. Телефон и ПК — в одной Wi-Fi. Или USB: Настройки → Сеть и интернет → Точка
+              доступа и модем → USB-модем (на Huawei: Мобильная сеть → Точка доступа →
+              USB-модем).
+            </Text>
+            <Text style={styles.step}>
+              3. Нажмите «Найти ПК» — приложение само найдёт сервер. Не нашёлся — отсканируйте
+              QR с экрана ПК или введите адрес вручную.
+            </Text>
+            <Text style={styles.stepsNote}>
+              Bluetooth не нужен: связь идёт по Wi-Fi или USB-кабелю (USB-модем). Если Windows
+              спросит про сеть — нажмите «Разрешить». ПК не находится — разрешите порт 8088 в
+              брандмауэре Windows.
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={() => void findPc()}
+            disabled={searching}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.primaryButton,
+              searching && styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.primaryText}>
+              {searching ? 'ИЩУ ПК В СЕТИ…' : 'НАЙТИ ПК'}
+            </Text>
+          </Pressable>
+          {searching ? <Text style={styles.searchNote}>{searchNote}</Text> : null}
+
+          {scanning ? (
+            <View style={styles.cameraBox}>
+              <CameraView
+                style={styles.camera}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={handleBarcode}
+              />
+              <Text style={styles.cameraHint}>Наведите камеру на QR на экране ПК</Text>
+              <Pressable
+                onPress={() => setScanning(false)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.secondaryText}>Остановить камеру</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => void startScan()}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.secondaryText}>Сканировать QR с экрана ПК</Text>
+            </Pressable>
+          )}
+
+          <View style={styles.dividerRow}>
+            <View style={styles.divider} />
+            <Text style={styles.dividerText}>или вручную</Text>
+            <View style={styles.divider} />
+          </View>
+
+          <TextInput
+            style={styles.input}
+            value={manual}
+            onChangeText={(text) => {
+              setManual(text);
+              if (error) setError(null);
+            }}
+            placeholder="192.168.1.5:8088"
+            placeholderTextColor={colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            returnKeyType="done"
+            onSubmitEditing={connectManual}
+            accessibilityLabel="Адрес сервера телеметрии"
+          />
+
+          <Pressable
+            onPress={connectManual}
+            disabled={manual.trim().length === 0}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              manual.trim().length === 0 && styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.secondaryText}>Подключить</Text>
+          </Pressable>
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+  content: {
+    paddingHorizontal: 20,
+    gap: 14,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  title: {
+    color: colors.text,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  closeButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  closeText: {
+    color: colors.textDim,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 10,
+    padding: 14,
+    gap: 4,
+  },
+  label: {
+    color: colors.textDim,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  address: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  status: {
+    color: colors.accent,
+    fontSize: 12,
+  },
+  steps: {
+    backgroundColor: colors.card,
+    borderRadius: 10,
+    padding: 14,
+    gap: 6,
+  },
+  stepsTitle: {
+    color: colors.accent,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+  },
+  step: {
+    color: colors.text,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  stepsNote: {
+    color: colors.textDim,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  primaryButton: {
+    backgroundColor: colors.accent,
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  primaryText: {
+    color: colors.bg,
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  searchNote: {
+    color: colors.textDim,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+  },
+  secondaryButton: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  secondaryText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  disabled: {
+    opacity: 0.45,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  cameraBox: {
+    gap: 10,
+  },
+  camera: {
+    height: 280,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
+  cameraHint: {
+    color: colors.textDim,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    color: colors.textMuted,
+    fontSize: 11,
+    letterSpacing: 0.6,
+  },
+  input: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: colors.text,
+    fontSize: 16,
+  },
+  error: {
+    color: colors.danger,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+});

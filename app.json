@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "SIMDASH MV",
+    "slug": "simdash",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "by.simdash.app"
+    },
+    "ios": {
+      "bundleIdentifier": "by.simdash.app"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+# зависимости и сборки
+node_modules/
+.expo/
+dist/
+web-build/
+.export-check/
+.env
+.env.*
+*.log
+*.jsonl
+
+# телеметрийные логи и личные настройки
+server/logs/
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/
+android/local.properties
+android/app/src/main/java/inline/
+*.hprof
+.idea/
+.DS_Store
