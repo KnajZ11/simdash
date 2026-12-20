@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
 import * as Network from 'expo-network';
 import { useEffect, useState } from 'react';
 import {
@@ -13,40 +12,60 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Credit } from '../components/Credit';
+import { appVersion } from '../appInfo';
 import { useDiag } from '../diag/DiagProvider';
+import { colors } from '../theme';
 import {
-  APP_VERSION,
   DIAG_SCREEN_TAIL,
   STATUS_LABEL,
   buildDiagnosis,
   buildReport,
   formatDiagTime,
+  gameLabel,
   type DiagCheckStatus,
   type DiagInput,
   type DiagNetwork,
   type DiagSeverity,
 } from '../diag/diagnostics';
 import { shareReport } from '../diag/ReportShare';
-import { colors } from '../theme';
 import type { TelemetryState } from '../useTelemetry';
 
-const SEVERITY_COLOR: Record<DiagSeverity, string> = {
+/** Палитра — из темы приложения: тёмный фон, карточки, янтарный акцент. */
+const PALETTE = {
+  bg: colors.bg,
+  surface: colors.card,
+  surfaceBorder: colors.border,
+  divider: colors.border,
+  accent: colors.accent,
+  text: colors.text,
+  muted: colors.textDim,
+  dim: colors.textMuted,
   ok: colors.ok,
   warn: colors.accent,
-  error: colors.danger,
+  noData: colors.textDim,
+  danger: colors.danger,
+  dangerBg: 'rgba(255, 107, 90, 0.16)',
+  warnBg: 'rgba(255, 176, 32, 0.16)',
+  okBg: 'rgba(74, 222, 128, 0.14)',
+} as const;
+
+const SEVERITY_COLOR: Record<DiagSeverity, string> = {
+  ok: PALETTE.ok,
+  warn: PALETTE.warn,
+  error: PALETTE.danger,
 };
 
 const CHECK_COLOR: Record<DiagCheckStatus, string> = {
-  ok: colors.ok,
-  warn: colors.accent,
-  'no-data': '#8A97A6',
-  error: colors.danger,
+  ok: PALETTE.ok,
+  warn: PALETTE.warn,
+  'no-data': PALETTE.noData,
+  error: PALETTE.danger,
 };
 
 const LEVEL_COLOR = {
-  info: colors.textDim,
-  warn: colors.accent,
-  error: colors.danger,
+  info: PALETTE.muted,
+  warn: PALETTE.warn,
+  error: PALETTE.danger,
 } as const;
 
 const LEVEL_SHORT = {
@@ -55,7 +74,40 @@ const LEVEL_SHORT = {
   error: 'ОШИБ',
 } as const;
 
+const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+
 type ShareNote = { tone: 'ok' | 'error'; text: string } | null;
+
+function statusPill(telemetry: TelemetryState): { label: string; color: string; bg: string } {
+  if (telemetry.link === 'offline') {
+    return { label: 'Нет связи', color: PALETTE.danger, bg: PALETTE.dangerBg };
+  }
+  if (telemetry.link === 'connecting') {
+    return { label: 'Подключение', color: PALETTE.warn, bg: PALETTE.warnBg };
+  }
+  if (!telemetry.gameId) {
+    return { label: 'Нет игры', color: PALETTE.warn, bg: PALETTE.warnBg };
+  }
+  if (!telemetry.sample) {
+    return { label: 'Нет данных', color: PALETTE.warn, bg: PALETTE.warnBg };
+  }
+  return { label: 'В норме', color: PALETTE.ok, bg: PALETTE.okBg };
+}
+
+function connectionLine(telemetry: TelemetryState): string {
+  if (telemetry.link === 'offline') return 'соединение закрыто';
+  if (telemetry.link === 'connecting') return 'идёт подключение';
+  if (!telemetry.sample) return 'связь есть, данных нет';
+  return 'телеметрия идёт';
+}
+
+function connectionHeading(telemetry: TelemetryState): string {
+  if (telemetry.link === 'offline') return 'Нет связи';
+  if (telemetry.link === 'connecting') return 'Подключение…';
+  if (!telemetry.gameId) return 'Нет игры';
+  if (!telemetry.sample) return 'Нет данных из игры';
+  return 'В норме';
+}
 
 export function DiagnosticsScreen({
   telemetry,
@@ -101,10 +153,11 @@ export function DiagnosticsScreen({
     entries,
     network,
     platform: Platform.OS,
-    appVersion: Constants.expoConfig?.version ?? APP_VERSION,
+    appVersion,
   };
   const diagnosis = buildDiagnosis(input);
   const summaryColor = SEVERITY_COLOR[diagnosis.severity];
+  const pill = statusPill(telemetry);
   const tail = entries.slice(-DIAG_SCREEN_TAIL);
 
   const handleShare = async () => {
@@ -143,41 +196,35 @@ export function DiagnosticsScreen({
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 28 },
+          { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 28 },
         ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
           <Pressable
             onPress={onClose}
-            hitSlop={12}
+            hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.backCircle, pressed && styles.pressed]}
           >
-            <Ionicons name="chevron-back" size={22} color={colors.text} />
-            <Text style={styles.backText}>Назад</Text>
+            <Ionicons name="arrow-back" size={24} color={PALETTE.accent} />
           </Pressable>
-          <Text style={styles.title}>Диагностика</Text>
-          <View style={styles.headerSpacer} />
-        </View>
 
-        <Text style={styles.subtitle}>
-          Автоматическая проверка связи, данных игры и ошибок.
-        </Text>
-
-        <View style={[styles.summaryCard, { borderColor: summaryColor }]}>
-          <View style={styles.summaryHead}>
-            <View style={[styles.summaryDot, { backgroundColor: summaryColor }]} />
-            <Text style={[styles.summaryTitle, { color: summaryColor }]}>
-              {diagnosis.title}
+          <View style={styles.titleWrap}>
+            <View style={styles.titleBar} />
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
+              Диагностика
             </Text>
           </View>
-          <Text style={styles.summaryText}>{diagnosis.explanation}</Text>
-          <Text style={styles.meta}>
-            Обновлено {formatDiagTime(refreshedAt)} · {telemetry.url}
-          </Text>
+
+          <View style={[styles.pill, { backgroundColor: pill.bg }]}>
+            <View style={[styles.pillDot, { backgroundColor: pill.color }]} />
+            <Text style={[styles.pillText, { color: pill.color }]}>{pill.label}</Text>
+          </View>
         </View>
+
+        <View style={styles.headerDivider} />
 
         <Pressable
           onPress={() => void handleShare()}
@@ -187,16 +234,11 @@ export function DiagnosticsScreen({
           style={({ pressed }) => [
             styles.primaryButton,
             sharing && styles.disabled,
-            pressed && styles.pressed,
+            pressed && styles.primaryPressed,
           ]}
         >
-          <Ionicons
-            name={sharing ? 'hourglass-outline' : 'share-outline'}
-            size={18}
-            color={colors.bg}
-          />
           <Text style={styles.primaryText}>
-            {sharing ? 'ГОТОВЛЮ ОТЧЁТ…' : 'ОТПРАВИТЬ ОТЧЁТ'}
+            {sharing ? 'Готовлю отчёт…' : 'Отправить отчёт'}
           </Text>
         </Pressable>
 
@@ -206,7 +248,6 @@ export function DiagnosticsScreen({
             accessibilityRole="button"
             style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
           >
-            <Ionicons name="refresh-outline" size={16} color={colors.text} />
             <Text style={styles.secondaryText}>Обновить</Text>
           </Pressable>
           <Pressable
@@ -214,7 +255,6 @@ export function DiagnosticsScreen({
             accessibilityRole="button"
             style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
           >
-            <Ionicons name="trash-outline" size={16} color={colors.text} />
             <Text style={styles.secondaryText}>Очистить</Text>
           </Pressable>
         </View>
@@ -225,17 +265,25 @@ export function DiagnosticsScreen({
           </Text>
         ) : null}
 
-        <View style={[styles.lastErrorCard, !lastError && styles.lastErrorNeutral]}>
-          <Text style={styles.sectionLabel}>ПОСЛЕДНЯЯ ОШИБКА</Text>
-          {lastError ? (
-            <>
-              <Text style={styles.lastErrorText}>{lastError.message}</Text>
-              <Text style={styles.meta}>{formatDiagTime(lastError.at)}</Text>
-            </>
-          ) : (
-            <Text style={styles.emptyText}>Ошибок не зафиксировано.</Text>
-          )}
+        <View style={styles.statusCard}>
+          <Text style={[styles.statusTitle, { color: summaryColor }]}>
+            Связь: {connectionHeading(telemetry)}
+          </Text>
+          <Text style={styles.statusLine}>{connectionLine(telemetry)}</Text>
+          <Text style={styles.statusLine}>Адрес: {telemetry.url}</Text>
+          <Text style={styles.statusLine}>Игра: {gameLabel(telemetry.gameId)}</Text>
+          <Text style={styles.statusLine}>Версия: {appVersion}</Text>
+          <Text style={styles.statusLine}>
+            Последняя ошибка: {lastError ? lastError.message : 'нет'}
+          </Text>
         </View>
+
+        <Text style={styles.about}>
+          Журнал пишется сам: запуск, подключение, ошибки и сбои. Отчёт собирается из
+          последнего сбоя, проверок и хвоста журнала. Отправка — через системное
+          «Поделиться» (report-latest.txt). Очистка удаляет журнал, последнюю ошибку и
+          файл отчёта; данные заездов не затрагиваются.
+        </Text>
 
         <View style={styles.card}>
           <View style={styles.sectionHead}>
@@ -265,18 +313,19 @@ export function DiagnosticsScreen({
           })}
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionLabel}>ХВОСТ ЖУРНАЛА</Text>
-            <Text style={styles.count}>
-              {entries.length > 0 ? `показаны последние ${tail.length} из ${entries.length}` : 'пуст'}
-            </Text>
+        {tail.length === 0 ? (
+          <View style={styles.emptyLogCard}>
+            <Text style={styles.emptyLog}>(журнал пуст)</Text>
           </View>
-
-          {tail.length === 0 ? (
-            <Text style={styles.emptyText}>Журнал пуст.</Text>
-          ) : (
-            tail.map((entry) => (
+        ) : (
+          <View style={styles.logCard}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionLabel}>ХВОСТ ЖУРНАЛА</Text>
+              <Text style={styles.count}>
+                последние {tail.length} из {entries.length}
+              </Text>
+            </View>
+            {tail.map((entry) => (
               <View key={entry.id} style={styles.logRow}>
                 <Text style={styles.logTime}>{formatDiagTime(entry.at)}</Text>
                 <Text style={[styles.logLevel, { color: LEVEL_COLOR[entry.level] }]}>
@@ -284,9 +333,9 @@ export function DiagnosticsScreen({
                 </Text>
                 <Text style={styles.logMessage}>{entry.message}</Text>
               </View>
-            ))
-          )}
-        </View>
+            ))}
+          </View>
+        )}
 
         <Credit />
       </ScrollView>
@@ -297,159 +346,149 @@ export function DiagnosticsScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: PALETTE.bg,
   },
   content: {
     paddingHorizontal: 16,
-    gap: 12,
+    gap: 14,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  backButton: {
+  backCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.surfaceBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleWrap: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingVertical: 6,
-    minWidth: 86,
+    gap: 8,
   },
-  backText: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '600',
+  titleBar: {
+    width: 4,
+    height: 24,
+    borderRadius: 2,
+    backgroundColor: PALETTE.accent,
   },
   title: {
-    color: colors.text,
-    fontSize: 22,
+    flexShrink: 1,
+    color: PALETTE.text,
+    fontSize: 24,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
   },
-  headerSpacer: {
-    minWidth: 86,
-  },
-  subtitle: {
-    color: colors.textDim,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: -4,
-  },
-  summaryCard: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    gap: 7,
-  },
-  summaryHead: {
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
-  summaryDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  pillDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
-  summaryTitle: {
-    flex: 1,
-    fontSize: 19,
-    fontWeight: '800',
-  },
-  summaryText: {
-    color: colors.text,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  meta: {
-    color: colors.textMuted,
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.accent,
-    borderRadius: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-  },
-  primaryText: {
-    color: colors.bg,
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  secondaryButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingVertical: 11,
-  },
-  secondaryText: {
-    color: colors.text,
-    fontSize: 14,
+  pillText: {
+    fontSize: 12,
     fontWeight: '700',
   },
-  disabled: {
-    opacity: 0.55,
+  headerDivider: {
+    height: 1,
+    backgroundColor: PALETTE.divider,
+    marginHorizontal: -16,
   },
   pressed: {
     opacity: 0.65,
   },
-  note: {
-    color: colors.ok,
-    fontSize: 12,
-    lineHeight: 18,
+  primaryButton: {
+    backgroundColor: PALETTE.accent,
+    borderRadius: 16,
+    paddingVertical: 17,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  noteError: {
-    color: colors.danger,
+  primaryPressed: {
+    opacity: 0.8,
   },
-  lastErrorCard: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 14,
-    gap: 5,
+  disabled: {
+    opacity: 0.6,
+  },
+  primaryText: {
+    color: PALETTE.bg,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  secondaryButton: {
+    flex: 1,
+    backgroundColor: PALETTE.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 107, 90, 0.28)',
+    borderColor: PALETTE.surfaceBorder,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  lastErrorNeutral: {
-    borderColor: colors.border,
-  },
-  sectionLabel: {
-    color: colors.textDim,
-    fontSize: 10,
+  secondaryText: {
+    color: PALETTE.text,
+    fontSize: 17,
     fontWeight: '700',
-    letterSpacing: 1.2,
   },
-  lastErrorText: {
-    color: colors.danger,
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 20,
-  },
-  emptyText: {
-    color: colors.textDim,
+  note: {
+    color: PALETTE.ok,
     fontSize: 13,
     lineHeight: 19,
   },
+  noteError: {
+    color: PALETTE.danger,
+  },
+  statusCard: {
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.surfaceBorder,
+    borderRadius: 16,
+    padding: 18,
+    gap: 4,
+  },
+  statusTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  statusLine: {
+    color: PALETTE.muted,
+    fontSize: 16,
+    lineHeight: 25,
+  },
+  about: {
+    color: PALETTE.muted,
+    fontSize: 15,
+    lineHeight: 23,
+  },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 14,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.surfaceBorder,
+    borderRadius: 16,
+    padding: 16,
     gap: 10,
   },
   sectionHead: {
@@ -458,8 +497,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  sectionLabel: {
+    color: PALETTE.muted,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+  },
   count: {
-    color: colors.textMuted,
+    color: PALETTE.dim,
     fontSize: 11,
     flexShrink: 1,
     textAlign: 'right',
@@ -473,7 +518,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    marginTop: 5,
+    marginTop: 6,
   },
   checkBody: {
     flex: 1,
@@ -487,10 +532,10 @@ const styles = StyleSheet.create({
   },
   checkLabel: {
     flex: 1,
-    color: colors.text,
-    fontSize: 13,
+    color: PALETTE.text,
+    fontSize: 14,
     fontWeight: '600',
-    lineHeight: 18,
+    lineHeight: 19,
   },
   checkStatus: {
     fontSize: 9,
@@ -499,9 +544,30 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   checkDetail: {
-    color: colors.textDim,
+    color: PALETTE.muted,
     fontSize: 12,
     lineHeight: 17,
+  },
+  emptyLogCard: {
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.surfaceBorder,
+    borderRadius: 20,
+    paddingVertical: 15,
+    paddingHorizontal: 18,
+  },
+  emptyLog: {
+    color: PALETTE.muted,
+    fontSize: 15,
+    fontFamily: MONO,
+  },
+  logCard: {
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.surfaceBorder,
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
   },
   logRow: {
     flexDirection: 'row',
@@ -509,23 +575,23 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   logTime: {
-    color: colors.textMuted,
+    color: PALETTE.dim,
     fontSize: 10,
     lineHeight: 16,
-    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    fontFamily: MONO,
   },
   logLevel: {
     fontSize: 9,
     lineHeight: 16,
     fontWeight: '700',
     width: 38,
-    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    fontFamily: MONO,
   },
   logMessage: {
     flex: 1,
-    color: colors.textDim,
+    color: PALETTE.muted,
     fontSize: 11,
     lineHeight: 16,
-    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    fontFamily: MONO,
   },
 });

@@ -1,16 +1,14 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { appVersionLabel } from '../appInfo';
 import { colors } from '../theme';
 
 /** Ссылка на автора: одна на всё приложение, чтобы не разъезжалась по экранам. */
 export const AUTHOR_INSTAGRAM = 'https://instagram.com/andreiradivilko';
 
-/** Имя и версия продукта. Версия дублирует `version` в `app.json`. */
-export const APP_NAME = 'SIMDASH MV';
-export const APP_VERSION = '1.0';
-
 /**
- * Подпись внизу экрана: имя с версией и строка автора.
+ * Подпись внизу экрана: имя с версией и строка автора. Версия берётся из
+ * манифеста (`app.json`), а не хардкодится здесь.
  *
  * Строка автора — одна ссылка целиком: и имя, и аккаунт ведут в Instagram,
  * поэтому делить их на два нажатия незачем. Нажатие проявляется прозрачностью,
@@ -19,9 +17,7 @@ export const APP_VERSION = '1.0';
 export function Credit() {
   return (
     <View style={styles.block}>
-      <Text style={styles.name}>
-        {APP_NAME} {APP_VERSION}
-      </Text>
+      <Text style={styles.name}>{appVersionLabel}</Text>
 
       <Pressable
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}

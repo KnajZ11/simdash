@@ -1,8 +1,10 @@
-# SIMDASH MV 1.0
+# SIMDASH MV
 
 Android-приложение-приборка и калькулятор топлива для симрейсинга. Телефон показывает
 данные Assetto Corsa Competizione, Assetto Corsa и Assetto Corsa Evo в реальном времени;
 ПК-сервер читает телеметрию из памяти игры и передаёт её по локальной сети.
+
+Текущая версия: **1.1.4** (versionCode 6). Версия меняется с каждым обновлением — см. раздел «Версия».
 
 ![Виджет шин](docs/tyres-telemetry-reference.png)
 
@@ -26,9 +28,9 @@ Android-приложение-приборка и калькулятор топл
 
 Готовые файлы лежат в [GitHub Releases](../../releases/latest):
 
-- **`SIMDASH-MV-1.0.0.apk`** — приложение для Android (arm64-v8a, Android 11+; Google Play не нужен).
-- **`SIMDASH-Server-win64.zip`** — портативный сервер для Windows x64: Node.js, Python и терминал
-  на ПК не нужны, всё внутри архива.
+- **`SIMDASH-MV-<версия>.apk`** — приложение для Android (arm64-v8a, Android 11+; Google Play не нужен).
+- **`SIMDASH-Server-win64.zip`** — портативный сервер для Windows x64: ничего
+  доустанавливать не нужно, всё внутри архива.
 
 ## Быстрое подключение
 
@@ -42,7 +44,7 @@ Android-приложение-приборка и калькулятор топл
 
 ### 2. Телефон
 
-1. Установите `SIMDASH-MV-1.0.0.apk` (разрешите установку из неизвестных источников).
+1. Установите `SIMDASH-MV-<версия>.apk` из релиза (разрешите установку из неизвестных источников).
 2. Подключите телефон и ПК к одной Wi-Fi сети.
 3. Откройте приложение → вкладка **«Приборка»** → нажмите на строку связи внизу
    (`○ ПК молчит` / `● ПК на связи`).
@@ -70,6 +72,26 @@ Bluetooth для связи не используется. Если ПК не н
 берёт IP телефона и параллельно проверяет `/simdash` в своей подсети `/24` (и в сетях
 USB-модема/хот-спота `192.168.42/137/43`). Первый ответ даёт готовый `ws://<IP ПК>:8088`.
 Выбранный адрес сохраняется в файле приложения и переживает перезапуск.
+
+## Версия
+
+Версия приложения хранится в `app.json` (`expo.version` и `expo.android.versionCode`).
+Оттуда её читает Android Gradle (`versionName` / `versionCode`), а в JS — `Constants.expoConfig`
+с запасной константой в `src/appVersion.ts`. Подвал, «Настройки», диагностика и отчёт
+показывают одну и ту же версию.
+
+Перед каждым обновлением поднимай версию:
+
+```powershell
+node scripts/bump-version.mjs patch   # 1.1.0 -> 1.1.1 (исправление)
+node scripts/bump-version.mjs minor   # 1.1.0 -> 1.2.0 (новая возможность)
+node scripts/bump-version.mjs major   # 1.1.0 -> 2.0.0 (несовместимые изменения)
+node scripts/bump-version.mjs 1.3.0   # явная версия
+```
+
+Скрипт обновляет `app.json` (версию и `versionCode + 1`), `package.json`, `package-lock.json`
+и `src/appVersion.ts`. Тест `src/version.test.mts` проверяет, что значения не разъехались.
+APK называется `SIMDASH-MV-<версия>.apk`.
 
 ## Сборка из исходников
 
@@ -124,6 +146,7 @@ node telemetry-server.cjs --open-browser
 | `server/launcher.cs`, `server/package-portable.ps1` | `SIMDASH-Server.exe` и сборка портативного архива |
 | `android/` | нативный Android-проект |
 | `docs/TECHNICAL.md` | подробные технические заметки: протокол, смещения, тесты, отладка |
+| `assets/icon.svg`, `assets/icon.png` | исходник и мастер ярлыка приложения; Android-иконки в `android/app/src/main/res` |
 | `src/diag/diagnostics.ts` | чистая диагностика: итог связи, чек-лист данных, текст `report-latest.txt` |
 | `src/diag/DiagProvider.tsx` | журнал, последняя ошибка, автопоиск, перехват критических ошибок |
 | `src/diag/ReportShare.ts` | запись `report-latest.txt` и системное «Поделиться» (`expo-sharing` / `Share`) |

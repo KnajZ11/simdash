@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Credit } from '../components/Credit';
-import { APP_VERSION } from '../diag/diagnostics';
+import { appVersion, appVersionLabel } from '../appInfo';
 import { colors } from '../theme';
 
 type RowProps = {
@@ -89,13 +89,13 @@ export function SettingsScreen({
 
         <Text style={styles.sectionLabel}>О ПРИЛОЖЕНИИ</Text>
         <View style={styles.aboutCard}>
-          <Text style={styles.aboutTitle}>SIMDASH MV 1.0</Text>
+          <Text style={styles.aboutTitle}>{appVersionLabel}</Text>
           <Text style={styles.aboutText}>
             Приборка и калькулятор топлива для Assetto Corsa Competizione, Assetto
             Corsa и Assetto Corsa Evo. Работает по локальной сети, без
             Google-сервисов.
           </Text>
-          <Text style={styles.version}>Версия {APP_VERSION}</Text>
+          <Text style={styles.version}>Версия {appVersion}</Text>
         </View>
 
         <Credit />

@@ -1,4 +1,4 @@
-# SIMDASH MV 1.0
+# SIMDASH MV
 
 Android-приложение для симрейсинга: приборка на телефоне (дашборд, шины,
 соперники) и калькулятор топлива. Первый шаг — калькулятор на ручном вводе, без
@@ -7,8 +7,8 @@ Corsa и Assetto Corsa Evo через ПК-сервер по Wi-Fi.
 
 ## Что нужно
 
-- Для игры: APK `SIMDASH-MV-1.0.0.apk` на телефон и `SIMDASH-Server-win64.zip` на ПК —
-  Node.js, Python и терминал на ПК игрока не нужны, всё внутри архива.
+- Для игры: APK `SIMDASH-MV-<версия>.apk` на телефон и `SIMDASH-Server-win64.zip` на ПК —
+  ничего доустанавливать на ПК игрока не нужно, всё внутри архива.
 - Для разработки приложения: Node.js 20+.
 - Телефон Android (Google Play не требуется): https://expo.dev/go
 
@@ -75,7 +75,7 @@ npx expo export --platform android --output-dir .export-check
 | `src/fuel.test.mts` | тесты математики, `node --test` |
 | `src/components/TabBar.tsx` | нижняя панель вкладок |
 | `src/components/Screen.tsx` | общая обёртка: заголовок, подпись, прокрутка, подпись автора |
-| `src/components/Credit.tsx` | подвал: `SIMDASH MV 1.0` и кликабельная строка `A. Radivilko · @andreiradivilko` |
+| `src/components/Credit.tsx` | подвал: `SIMDASH MV <версия>` и кликабельная строка `A. Radivilko · @andreiradivilko` |
 | `src/components/CarDamage.tsx` | машина сверху: зоны кузова и рычаги подвески (SVG) |
 | `src/components/carShape.ts` | геометрия и палитра силуэта: контуры, зоны, колёса, рычаги |
 | `src/components/TyresPanel.tsx` | шины и тормоза: один виджет в двух размерах (`COMPACT` приборка, `LARGE` вкладка «Шины») |
@@ -148,8 +148,8 @@ node telemetry-server.cjs
 
 `server\launcher.cs` (C# под .NET Framework 4, компилируется `csc.exe`) запускает
 `runtime\node.exe app\telemetry-server.cjs --open-browser`; `server\package-portable.ps1`
-собирает `dist\SIMDASH-Server-win64.zip` (35 075 552 байт, SHA256
-`5A497AD7C4E5893258CBF3FE9643EFC406D528FA934F67609E3334F3F60A8D92`).
+собирает `dist\SIMDASH-Server-win64.zip` (35 075 537 байт, SHA256
+`29B47AA8B1BBE64FE471137D646EE93ED1EE41ED2D8D34C0A873E4B5957EAD5B`).
 Флаг `--open-browser` поднимает локальную страницу с QR на `127.0.0.1:8089`
 и открывает её в браузере. Причина: новичку не нужны Node.js, npm и терминал.
 

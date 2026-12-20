@@ -5,8 +5,9 @@
  * проверяется тестами в Node.
  */
 import type { Electronics, Link, Pit, Rival, Sample } from '../telemetry.ts';
+import { APP_NAME, APP_VERSION } from '../appVersion.ts';
 
-export const APP_VERSION = '1.0.0';
+export { APP_NAME, APP_VERSION };
 export const REPORT_FILE_NAME = 'report-latest.txt';
 export const MAX_DIAG_ENTRIES = 200;
 export const DIAG_SCREEN_TAIL = 18;
@@ -531,10 +532,11 @@ export function buildReport(input: DiagInput, generatedAt = Date.now()): string 
   const diagnosis = buildDiagnosis(input);
   const { telemetry, lastError, discovery, entries } = input;
   const tail = entries.slice(-50);
+  const version = input.appVersion ?? APP_VERSION;
   const lines: string[] = [
-    'SIMDASH MV 1.0 — диагностический отчёт',
+    `${APP_NAME} ${version} — диагностический отчёт`,
     `Сформирован: ${formatDiagDateTime(generatedAt)}`,
-    `Приложение: ${input.appVersion ?? APP_VERSION} · платформа: ${input.platform ?? 'неизвестна'}`,
+    `Приложение: ${APP_NAME} ${version} · платформа: ${input.platform ?? 'неизвестна'}`,
     '',
     'СОСТОЯНИЕ СВЯЗИ',
     `Итог: ${diagnosis.title}`,

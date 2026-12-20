@@ -4,10 +4,12 @@
  * в подвале приборки.
  */
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import * as Clipboard from 'expo-clipboard';
 import * as Network from 'expo-network';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -25,6 +27,8 @@ import { parsePairingCode } from '../serverAddress';
 import { colors } from '../theme';
 import type { Link } from '../telemetry';
 
+const SERVER_DOWNLOAD_URL =
+  'https://github.com/KnajZ11/simdash/releases/latest/download/SIMDASH-Server-win64.zip';
 const INVALID_QR =
   'Это не QR сервера SIMDASH. Нужен QR с экрана сервера на ПК или адрес вида 192.168.1.5:8088.';
 const INVALID_MANUAL =
@@ -56,6 +60,7 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchNote, setSearchNote] = useState('Смотрю адреса в сети…');
+  const [linkNote, setLinkNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const lastScanned = useRef<string | null>(null);
   const searchingRef = useRef(false);
 
@@ -165,6 +170,27 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
     onConnect(parsed);
   };
 
+  const copyServerLink = async () => {
+    try {
+      const copied = await Clipboard.setStringAsync(SERVER_DOWNLOAD_URL);
+      if (!copied) throw new Error('буфер обмена недоступен');
+      setLinkNote({
+        tone: 'ok',
+        text: 'Ссылка скопирована. Вставьте её в браузер на компьютере — скачается SIMDASH-Server-win64.zip.',
+      });
+      log('info', 'Ссылка на сервер для ПК скопирована');
+    } catch (reason) {
+      console.warn('не удалось скопировать ссылку на сервер', reason);
+      setLinkNote({
+        tone: 'error',
+        text: 'Не удалось скопировать автоматически. Выделите ссылку выше и скопируйте вручную.',
+      });
+      recordError(
+        `Не удалось скопировать ссылку на сервер: ${reason instanceof Error ? reason.message : String(reason)}`,
+      );
+    }
+  };
+
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView
@@ -205,25 +231,69 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
             </Text>
           </View>
 
+          <View style={styles.serverCard}>
+            <Text style={styles.serverTitle}>НУЖНА ПРОГРАММА НА КОМПЬЮТЕРЕ</Text>
+            <Text style={styles.serverText}>
+              Это приложение — только экран на телефоне. Данные игры приходят с
+              компьютера. Без SIMDASH-Server на компьютере оно ничего показывать не будет.
+            </Text>
+            <Text style={styles.linkLabel}>ССЫЛКА НА АРХИВ ДЛЯ КОМПЬЮТЕРА</Text>
+            <Text selectable style={styles.linkBox}>
+              {SERVER_DOWNLOAD_URL}
+            </Text>
+            <View style={styles.linkButtons}>
+              <Pressable
+                onPress={() => void copyServerLink()}
+                accessibilityRole="button"
+                accessibilityLabel="Скопировать ссылку на сервер для ПК"
+                style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.copyText}>СКОПИРОВАТЬ ССЫЛКУ</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void Linking.openURL(SERVER_DOWNLOAD_URL)}
+                accessibilityRole="link"
+                accessibilityLabel="Открыть ссылку на сервер"
+                style={({ pressed }) => [styles.openButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.openText}>ОТКРЫТЬ</Text>
+              </Pressable>
+            </View>
+            {linkNote ? (
+              <Text style={[styles.linkNote, linkNote.tone === 'error' && styles.linkNoteError]}>
+                {linkNote.text}
+              </Text>
+            ) : (
+              <Text style={styles.serverNote}>
+                Скопируйте ссылку и откройте её в браузере на компьютере — скачается
+                SIMDASH-Server-win64.zip (около 35 МБ). Скачивать и запускать на
+                компьютере, не на телефоне.
+              </Text>
+            )}
+          </View>
+
           <View style={styles.steps}>
             <Text style={styles.stepsTitle}>КАК ПОДКЛЮЧИТЬ</Text>
             <Text style={styles.step}>
-              1. На ПК запустите SIMDASH-Server.exe из архива SIMDASH-Server-win64 — откроется
-              страница с QR. Node.js ставить не нужно.
+              1. На компьютере вставьте скопированную ссылку в браузер — скачается архив
+              SIMDASH-Server-win64.zip.
             </Text>
             <Text style={styles.step}>
-              2. Телефон и ПК — в одной Wi-Fi. Или USB: Настройки → Сеть и интернет → Точка
-              доступа и модем → USB-модем (на Huawei: Мобильная сеть → Точка доступа →
-              USB-модем).
+              2. Распакуйте архив на компьютере и запустите SIMDASH-Server.exe. Откроется
+              страница с QR-кодом. Ничего доустанавливать не нужно — всё уже в архиве.
             </Text>
             <Text style={styles.step}>
-              3. Нажмите «Найти ПК» — приложение само найдёт сервер. Не нашёлся — отсканируйте
-              QR с экрана ПК или введите адрес вручную.
+              3. Телефон и компьютер — в одной Wi-Fi сети. Или по USB: на телефоне
+              включите «USB-модем» (Настройки → Сеть и интернет → Точка доступа и модем;
+              на Huawei: Мобильная сеть → Точка доступа → USB-модем).
+            </Text>
+            <Text style={styles.step}>
+              4. Нажмите «Найти ПК» — приложение само найдёт сервер. Не нашёлся —
+              отсканируйте QR с экрана компьютера или введите адрес вручную.
             </Text>
             <Text style={styles.stepsNote}>
-              Bluetooth не нужен: связь идёт по Wi-Fi или USB-кабелю (USB-модем). Если Windows
-              спросит про сеть — нажмите «Разрешить». ПК не находится — разрешите порт 8088 в
-              брандмауэре Windows.
+              Если Windows спросит про доступ к сети — нажмите «Разрешить». ПК не
+              находится — разрешите порт 8088 в брандмауэре Windows.
             </Text>
           </View>
 
@@ -361,6 +431,90 @@ const styles = StyleSheet.create({
   status: {
     color: colors.accent,
     fontSize: 12,
+  },
+  serverCard: {
+    backgroundColor: '#17181C',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    padding: 14,
+    gap: 8,
+  },
+  serverTitle: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+  },
+  serverText: {
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  linkLabel: {
+    color: colors.textDim,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginTop: 2,
+  },
+  linkBox: {
+    color: colors.text,
+    fontSize: 12,
+    lineHeight: 17,
+    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  linkButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  copyButton: {
+    flex: 1,
+    backgroundColor: colors.accent,
+    borderRadius: 9,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  copyText: {
+    color: colors.bg,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  openButton: {
+    backgroundColor: colors.cardActive,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  openText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  linkNote: {
+    color: colors.ok,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  linkNoteError: {
+    color: colors.danger,
+  },
+  serverNote: {
+    color: colors.textDim,
+    fontSize: 12,
+    lineHeight: 17,
   },
   steps: {
     backgroundColor: colors.card,

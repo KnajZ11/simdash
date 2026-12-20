@@ -3,6 +3,9 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
+def appConfig = new groovy.json.JsonSlurper().parse(new File(projectRoot, "app.json"))
+def appVersionName = appConfig.expo.version
+def appVersionCode = (appConfig.expo.android?.versionCode ?: 1) as Integer
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -92,8 +95,8 @@ android {
         applicationId "by.simdash.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode appVersionCode
+        versionName appVersionName
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }

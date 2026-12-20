@@ -223,7 +223,7 @@ test('отчёт: содержит связь, ошибку, чек-лист и 
   );
 
   assert.equal(REPORT_FILE_NAME, 'report-latest.txt');
-  assert.match(report, /SIMDASH MV 1\.0 — диагностический отчёт/);
+  assert.match(report, /^SIMDASH MV \d+\.\d+\.\d+ — диагностический отчёт/m);
   assert.match(report, /Сформирован: 19\.12\.2026 17:05:09/);
   assert.match(report, /Итог: Связь с ПК в норме/);
   assert.match(report, /Адрес сервера: ws:\/\/192\.168\.1\.5:8088/);
