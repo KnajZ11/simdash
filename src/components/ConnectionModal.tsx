@@ -297,6 +297,20 @@ export function ConnectionModal({ url, link, onConnect, onClose }: Props) {
             </Text>
           </View>
 
+          <View style={styles.persistCard}>
+            <Text style={styles.persistTitle}>ПОДКЛЮЧЕНИЕ СОХРАНЯЕТСЯ</Text>
+            <Text style={styles.persistText}>
+              Телефон запоминает адрес: при следующем открытии приложения оно подключится
+              к компьютеру само. Заново сканировать QR не нужно.
+            </Text>
+            <Text style={styles.persistText}>
+              Сервер на компьютере можно не закрывать: окно можно свернуть, а игру
+              закрывать и запускать сколько угодно. Если окно сервера закрыли или
+              перезагрузили компьютер — снова запустите SIMDASH-Server.exe, телефон
+              подключится сам.
+            </Text>
+          </View>
+
           <Pressable
             onPress={() => void findPc()}
             disabled={searching}
@@ -538,6 +552,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     marginTop: 2,
+  },
+  persistCard: {
+    backgroundColor: colors.card,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    gap: 6,
+  },
+  persistTitle: {
+    color: colors.accent,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+  },
+  persistText: {
+    color: colors.text,
+    fontSize: 13,
+    lineHeight: 19,
   },
   primaryButton: {
     backgroundColor: colors.accent,

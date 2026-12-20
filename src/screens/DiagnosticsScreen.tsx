@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Credit } from '../components/Credit';
 import { appVersion } from '../appInfo';
 import { useDiag } from '../diag/DiagProvider';
 import { colors } from '../theme';
@@ -336,8 +335,6 @@ export function DiagnosticsScreen({
             ))}
           </View>
         )}
-
-        <Credit />
       </ScrollView>
     </View>
   );

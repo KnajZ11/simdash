@@ -35,7 +35,12 @@ export function TabBar({ value, onChange }: Props) {
               size={22}
               color={active ? colors.accent : colors.textMuted}
             />
-            <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
+            <Text
+              style={[styles.label, active && styles.labelActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {tab.label}
             </Text>
           </TouchableOpacity>
@@ -60,7 +65,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.textMuted,
-    fontSize: 9,
+    fontSize: 8,
     letterSpacing: 0,
   },
   labelActive: {

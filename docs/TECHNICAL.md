@@ -75,7 +75,7 @@ npx expo export --platform android --output-dir .export-check
 | `src/fuel.test.mts` | тесты математики, `node --test` |
 | `src/components/TabBar.tsx` | нижняя панель вкладок |
 | `src/components/Screen.tsx` | общая обёртка: заголовок, подпись, прокрутка, подпись автора |
-| `src/components/Credit.tsx` | подвал: `SIMDASH MV <версия>` и кликабельная строка `A. Radivilko · @andreiradivilko` |
+| `src/components/Credit.tsx` | подпись автора только на вкладке «Настройки»: `SIMDASH MV <версия>` и `A. Radivilko · @andreiradivilko` |
 | `src/components/CarDamage.tsx` | машина сверху: зоны кузова и рычаги подвески (SVG) |
 | `src/components/carShape.ts` | геометрия и палитра силуэта: контуры, зоны, колёса, рычаги |
 | `src/components/TyresPanel.tsx` | шины и тормоза: один виджет в двух размерах (`COMPACT` приборка, `LARGE` вкладка «Шины») |

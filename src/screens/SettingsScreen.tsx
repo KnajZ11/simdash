@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Credit } from '../components/Credit';
 import { appVersion, appVersionLabel } from '../appInfo';
+import { Credit } from '../components/Credit';
+import { Screen } from '../components/Screen';
 import { colors } from '../theme';
 
 type RowProps = {
@@ -33,112 +33,56 @@ function SettingsRow({ icon, title, subtitle, onPress }: RowProps) {
   );
 }
 
+/**
+ * Вкладка «Настройки» в нижней панели: подключение к ПК, вход в диагностику
+ * и сведения о приложении. Диагностика открывается только отсюда.
+ */
 export function SettingsScreen({
-  onClose,
   onOpenDiagnostics,
   onOpenConnection,
 }: {
-  onClose: () => void;
   onOpenDiagnostics: () => void;
   onOpenConnection: () => void;
 }) {
-  const insets = useSafeAreaInsets();
-
   return (
-    <View style={styles.root}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 28 },
-        ]}
-      >
-        <View style={styles.header}>
-          <Pressable
-            onPress={onClose}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-          >
-            <Ionicons name="chevron-back" size={22} color={colors.text} />
-            <Text style={styles.backText}>Назад</Text>
-          </Pressable>
-          <Text style={styles.title}>Настройки</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+    <Screen title="Настройки" subtitle="Подключение к ПК, диагностика и о приложении.">
+      <Text style={styles.sectionLabel}>ПОДКЛЮЧЕНИЕ</Text>
+      <View style={styles.card}>
+        <SettingsRow
+          icon="link-outline"
+          title="Подключение к ПК"
+          subtitle="Адрес сервера, QR или автопоиск"
+          onPress={onOpenConnection}
+        />
+      </View>
 
-        <Text style={styles.sectionLabel}>ПОДКЛЮЧЕНИЕ</Text>
-        <View style={styles.card}>
-          <SettingsRow
-            icon="link-outline"
-            title="Подключение к ПК"
-            subtitle="Адрес сервера, QR или автопоиск"
-            onPress={onOpenConnection}
-          />
-        </View>
+      <Text style={styles.sectionLabel}>ДИАГНОСТИКА</Text>
+      <View style={styles.card}>
+        <SettingsRow
+          icon="pulse-outline"
+          title="Диагностика"
+          subtitle="Состояние связи, последняя ошибка и журнал"
+          onPress={onOpenDiagnostics}
+        />
+      </View>
 
-        <Text style={styles.sectionLabel}>ДИАГНОСТИКА</Text>
-        <View style={styles.card}>
-          <SettingsRow
-            icon="pulse-outline"
-            title="Диагностика"
-            subtitle="Состояние связи, последняя ошибка и журнал"
-            onPress={onOpenDiagnostics}
-          />
-        </View>
+      <Text style={styles.sectionLabel}>О ПРИЛОЖЕНИИ</Text>
+      <View style={styles.aboutCard}>
+        <Text style={styles.aboutTitle}>{appVersionLabel}</Text>
+        <Text style={styles.aboutText}>
+          Приборка и калькулятор топлива для Assetto Corsa Competizione, Assetto
+          Corsa и Assetto Corsa Evo. Работает по локальной сети, без
+          Google-сервисов.
+        </Text>
+        <Text style={styles.version}>Версия {appVersion}</Text>
+      </View>
 
-        <Text style={styles.sectionLabel}>О ПРИЛОЖЕНИИ</Text>
-        <View style={styles.aboutCard}>
-          <Text style={styles.aboutTitle}>{appVersionLabel}</Text>
-          <Text style={styles.aboutText}>
-            Приборка и калькулятор топлива для Assetto Corsa Competizione, Assetto
-            Corsa и Assetto Corsa Evo. Работает по локальной сети, без
-            Google-сервисов.
-          </Text>
-          <Text style={styles.version}>Версия {appVersion}</Text>
-        </View>
-
-        <Credit />
-      </ScrollView>
-    </View>
+      <Credit />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  content: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: 6,
-    minWidth: 86,
-  },
-  backText: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  title: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  headerSpacer: {
-    minWidth: 86,
-  },
   pressed: {
     opacity: 0.65,
   },

@@ -33,20 +33,20 @@ export default function App() {
   );
 }
 
-/** Следующая вкладка по кругу: после «Соперников» снова «Приборка». */
+/** Следующая вкладка по кругу: после «Настроек» снова «Приборка». */
 function nextTab(id: TabId): TabId {
   const index = TABS.findIndex((tab) => tab.id === id);
   return TABS[(index + 1) % TABS.length].id;
 }
 
-/** Предыдущая вкладка: перед «Приборкой» — «Соперники». */
+/** Предыдущая вкладка: перед «Приборкой» — «Настройки». */
 function prevTab(id: TabId): TabId {
   const index = TABS.findIndex((tab) => tab.id === id);
   return TABS[(index - 1 + TABS.length) % TABS.length].id;
 }
 
 /**
- * Оболочка: один экран из шести и нижняя панель вкладок.
+ * Оболочка: один экран из семи и нижняя панель вкладок.
  * Без библиотеки навигации — стейта хватает. Вкладки листаются свайпом
  * влево/вправо по экрану; вертикальная прокрутка не трогается.
  * Телеметрия подключается один раз на всё приложение, а не на каждый экран.
@@ -55,8 +55,7 @@ function Root() {
   const [tab, setTab] = useState<TabId>('dash');
   const [savedUrl, setSavedUrl] = useState<string | null>(null);
   const [connectionOpen, setConnectionOpen] = useState(false);
-  const [overlay, setOverlay] = useState<'settings' | 'diagnostics' | null>(null);
-  const [diagFrom, setDiagFrom] = useState<'home' | 'settings'>('home');
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const diag = useDiag();
   const telemetry = useTelemetry(savedUrl, diag.onTelemetryEvent);
@@ -78,14 +77,7 @@ function Root() {
     void saveServerUrl(url);
   };
 
-  const openDiagnostics = (from: 'home' | 'settings') => {
-    setDiagFrom(from);
-    setOverlay('diagnostics');
-  };
-
-  const closeDiagnostics = () => {
-    setOverlay(diagFrom === 'settings' ? 'settings' : null);
-  };
+  const openDiagnostics = () => setDiagnosticsOpen(true);
 
   // Пока связи нет (включая повторные попытки connecting→offline), ищем ПК
   // в сети сами. Раньше условие link === 'offline' сбрасывало таймер поиска
@@ -113,8 +105,6 @@ function Root() {
           <DashboardScreen
             telemetry={telemetry}
             onOpenConnection={() => setConnectionOpen(true)}
-            onOpenDiagnostics={() => openDiagnostics('home')}
-            onOpenSettings={() => setOverlay('settings')}
           />
         ) : null}
         {tab === 'fuel' ? <FuelScreen /> : null}
@@ -122,6 +112,12 @@ function Root() {
         {tab === 'pit' ? <PitScreen telemetry={telemetry} /> : null}
         {tab === 'damage' ? <DamageScreen telemetry={telemetry} /> : null}
         {tab === 'rivals' ? <RivalsScreen telemetry={telemetry} /> : null}
+        {tab === 'settings' ? (
+          <SettingsScreen
+            onOpenDiagnostics={openDiagnostics}
+            onOpenConnection={() => setConnectionOpen(true)}
+          />
+        ) : null}
       </View>
       <TabBar value={tab} onChange={setTab} />
       {connectionOpen ? (
@@ -132,28 +128,17 @@ function Root() {
           onClose={() => setConnectionOpen(false)}
         />
       ) : null}
-      {overlay ? (
+      {diagnosticsOpen ? (
         <Modal
           visible
           animationType="slide"
           statusBarTranslucent
-          onRequestClose={() => {
-            if (overlay === 'diagnostics') closeDiagnostics();
-            else setOverlay(null);
-          }}
+          onRequestClose={() => setDiagnosticsOpen(false)}
         >
-          {overlay === 'settings' ? (
-            <SettingsScreen
-              onClose={() => setOverlay(null)}
-              onOpenDiagnostics={() => openDiagnostics('settings')}
-              onOpenConnection={() => {
-                setOverlay(null);
-                setConnectionOpen(true);
-              }}
-            />
-          ) : (
-            <DiagnosticsScreen telemetry={telemetry} onClose={closeDiagnostics} />
-          )}
+          <DiagnosticsScreen
+            telemetry={telemetry}
+            onClose={() => setDiagnosticsOpen(false)}
+          />
         </Modal>
       ) : null}
     </View>

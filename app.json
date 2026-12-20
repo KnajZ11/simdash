@@ -2,13 +2,13 @@
   "expo": {
     "name": "SIMDASH MV",
     "slug": "simdash",
-    "version": "1.1.5",
+    "version": "1.1.9",
     "icon": "./assets/icon.png",
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "by.simdash.app",
-      "versionCode": 7,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
         "backgroundColor": "#0B0B0C"

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { colors } from '../theme';
-import { Credit } from './Credit';
 
 type Props = {
   title: string;
@@ -21,7 +20,6 @@ export function Screen({ title, subtitle, children }: Props) {
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {children}
-      <Credit />
     </ScrollView>
   );
 }
