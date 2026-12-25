@@ -9,7 +9,8 @@ export type LapSample = {
   current: number | null;
   last: number | null;
   best: number | null;
-  count: number;
+  /** Пройдено кругов. `null` — игра не считает круги (этап AC Rally). */
+  count: number | null;
   position: number;
   /** Сектор. `null` — игра его не отдаёт (AC Evo в описании графики его не имеет). */
   sector: number | null;
@@ -52,7 +53,11 @@ export type Gap = {
 /** Один замер из `server/telemetry-server.cjs`. */
 export type Sample = {  gas: number;
   brake: number;
-  steer: number;
+  /**
+   * Руль в радианах (ACC/AC/AC Evo/AC Rally). `null` — игра отдаёт только
+   * нормированный поворот (AMS2), градусов из него не получить.
+   */
+  steer: number | null;
   speed: number;
   gear: number;
   rpm: number;
@@ -65,13 +70,17 @@ export type Sample = {  gas: number;
   pressure: number[];
   /** Температура шин, °C, 4 значения. */
   tyres: number[];
-  /** Развал колёс, градусы, 4 значения (перед лев., перед прав., зад лев., зад прав.). */
-  camber: number[];
+  /**
+   * Развал колёс, градусы, 4 значения (перед лев., перед прав., зад лев., зад прав.).
+   * `null` — игра поля не отдаёт (AMS2, AC Rally).
+   */
+  camber: Array<number | null> | null;
   /**
    * Износ протектора, 4 значения, 0 — новая, 1 — стёрта. Игра пишет остаток,
    * сервер переводит его в износ, чтобы шкала совпадала с кузовом.
+   * `null` — поля нет в памяти игры (AC Rally).
    */
-  wear: number[];
+  wear: Array<number | null> | null;
   /** Температура тормозных дисков, °C, 4 значения. */
   brakeTemp: number[];
   /** Ограничитель скорости в пит-лейне включён. */
@@ -146,7 +155,7 @@ export type Rival = {
 export type Snapshot = {
   live: boolean;
   t: number;
-  /** `acc`, `ac`, `acevo` или `fake`; null — сервер игру не нашёл. */
+  /** `acc`, `ac`, `acevo`, `acrally`, `ams2` или `fake`; null — сервер игру не нашёл. */
   game?: string | null;
   sample: Sample | null;
   electronics?: Electronics | null;
@@ -205,8 +214,10 @@ export function formatRpm(rpm: number): string {
   return String(Math.round(rpm)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
-/** Угол руля в градусах со знаком: в памяти он в радианах. */
-export function formatSteer(steer: number): string {
+/** Угол руля в градусах со знаком: в памяти он в радианах. `null` — прочерк. */
+export function formatSteer(steer: number | null | undefined): string | undefined {
+  if (steer === null || steer === undefined || !Number.isFinite(steer)) return undefined;
+
   const degrees = Math.round((steer * 180) / Math.PI);
   return degrees > 0 ? `+${degrees}` : String(degrees);
 }

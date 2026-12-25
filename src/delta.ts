@@ -98,7 +98,7 @@ export function createStore(): DeltaStore {
 type LapSlice = {
   current: number | null;
   last: number | null;
-  count: number;
+  count: number | null;
   progress: number;
   valid: boolean | null;
 };
@@ -154,13 +154,13 @@ export function trackLap(store: DeltaStore, lap: LapSlice | null): number | null
   // просто мигнуть. Счётчик кругов пошёл назад — вот это уже новая сессия.
   if (!lap || lap.current === null) return null;
 
-  if (store.count !== null && lap.count < store.count) {
+  if (lap.count !== null && store.count !== null && lap.count < store.count) {
     store.points = [];
     store.lastProgress = null;
     store.reference = null;
     store.referenceTime = null;
     store.lapValid = null;
-  } else if (store.count !== null && lap.count !== store.count) {
+  } else if (lap.count !== null && store.count !== null && lap.count !== store.count) {
     const points = store.points;
     const head = points[0];
     const tail = points[points.length - 1];
@@ -187,7 +187,7 @@ export function trackLap(store: DeltaStore, lap: LapSlice | null): number | null
     store.lapValid = null;
   }
 
-  store.count = lap.count;
+  if (lap.count !== null) store.count = lap.count;
   if (lap.valid !== null) store.lapValid = lap.valid;
 
   if (lap.progress >= 0 && lap.progress <= 1) {

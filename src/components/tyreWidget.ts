@@ -26,7 +26,7 @@ export type WheelData = {
   pressure?: number;
   temp?: number;
   brake?: number;
-  wear?: number;
+  wear?: number | null;
 };
 
 export type BoxMetrics = {
@@ -63,7 +63,7 @@ export function wheelAt(data: Sample | null, index: number): WheelData {
     pressure: data?.pressure[index],
     temp: data?.tyres[index],
     brake: data?.brakeTemp[index],
-    wear: data?.wear[index],
+    wear: data?.wear?.[index],
   };
 }
 

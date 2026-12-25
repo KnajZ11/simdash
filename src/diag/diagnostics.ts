@@ -130,6 +130,8 @@ export function gameLabel(gameId: string | null): string {
   if (gameId === 'acc') return 'ACC';
   if (gameId === 'ac') return 'AC';
   if (gameId === 'acevo') return 'AC Evo';
+  if (gameId === 'acrally') return 'AC Rally';
+  if (gameId === 'ams2') return 'AMS2';
   if (gameId === 'fake') return 'тестовый круг (fake)';
   return gameId;
 }
@@ -180,7 +182,7 @@ function baseFields(sample: Sample | null): DiagCheck {
   const fields: Array<[string, unknown]> = [
     ['газ', sample.gas],
     ['тормоз', sample.brake],
-    ['руль', sample.steer],
+    ...(sample.steer === null ? [] : [['руль', sample.steer] as [string, unknown]]),
     ['скорость', sample.speed],
     ['передача', sample.gear],
     ['обороты', sample.rpm],
@@ -344,7 +346,7 @@ export function buildDiagnosis(input: DiagInput): DiagSummary {
       id: 'game',
       label: 'Игра',
       status: 'warn',
-      detail: 'не найдена — запустите ACC / AC / AC Evo и зайдите в сессию',
+      detail: 'не найдена — запустите ACC / AC / AC Evo / AC Rally / AMS2 и зайдите в сессию',
     });
   } else {
     checks.push({
@@ -423,7 +425,7 @@ export function buildDiagnosis(input: DiagInput): DiagSummary {
       id: 'lap',
       label: 'Круг и позиция',
       status: 'ok',
-      detail: `круг ${sample.lap.count}, позиция ${sample.lap.position}`,
+      detail: `круг ${sample.lap.count ?? '—'}, позиция ${sample.lap.position > 0 ? sample.lap.position : '—'}`,
     });
   } else {
     checks.push({
@@ -501,7 +503,7 @@ export function buildDiagnosis(input: DiagInput): DiagSummary {
     severity = 'warn';
     title = 'ПК на связи, игра не найдена';
     explanation =
-      'Сервер телеметрии отвечает, но не видит страниц памяти игры. Запустите ACC, AC или AC Evo и зайдите в сессию.';
+      'Сервер телеметрии отвечает, но не видит страниц памяти игры. Запустите ACC, AC, AC Evo, AC Rally или AMS2 и зайдите в сессию.';
   } else if (!telemetry.sample) {
     severity = 'warn';
     title = 'ПК на связи, данных из игры нет';

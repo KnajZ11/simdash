@@ -102,6 +102,8 @@ test('угол руля переводится из радиан в градус
   assert.equal(formatSteer(0), '0');
   assert.equal(formatSteer(Math.PI / 2), '+90');
   assert.equal(formatSteer(-Math.PI / 4), '-45');
+  // AMS2 отдаёт только нормированный руль — градусов нет, экран рисует прочерк.
+  assert.equal(formatSteer(null), undefined);
 });
 
 test('топливо показывается с одним знаком', () => {

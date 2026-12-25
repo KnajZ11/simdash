@@ -2,6 +2,7 @@
 node_modules/
 .expo/
 dist/
+rust-server/target/
 web-build/
 .export-check/
 .env

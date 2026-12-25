@@ -37,6 +37,13 @@ const {
   readPit,
 } = require('./games.cjs');
 const { openMapping, closeMapping, pageView } = require('./shared-memory.cjs');
+const {
+  isAms2Live,
+  readAms2Car,
+  readAms2Gap,
+  readAms2Lap,
+  readRallyLap,
+} = require('./games-extra.cjs');
 const { BroadcastClient, playerDelta } = require('./broadcast.cjs');
 const { createDiscoveryServer } = require('./discovery.cjs');
 const { PAIRING_PAGE_PORT, printPairing, startPairingPage, openPairingBrowser } = require('./pairing.cjs');
@@ -146,6 +153,8 @@ function openGame() {
  * раз: повторное открытие на каждом тике утекало бы хендлы.
  */
 function openPage(name) {
+  if (!game.profile.pages[name]) return null;
+
   const mapping = openMapping(game.profile.pages[name]);
   if (!mapping) return null;
 
@@ -181,15 +190,20 @@ function ensurePages() {
   game.pages.graphics = game.pages.graphics ?? openPage('graphics');
   game.pages.statics = game.pages.statics ?? openPage('statics');
 
-  // ACC и AC пишут одни и те же страницы `acpmf_*`. Различаем их по версии
-  // формата из статики: у AC 1.16 это 1.7. До открытия статики профиль — ACC;
-  // после переключения у AC проценты в повреждениях и нет MAP/TC/ABS.
-  if (!game.profile.legacy) {
-    const legacy = detectProfile(game.pages);
+  // ACC, AC и AC Rally пишут одни и те же страницы `acpmf_*`. Различаем их по
+  // статике: у AC 1.16 версия формата 1.7, у AC Rally она пуста и заполнена
+  // длина этапа. До открытия статики профиль — ACC; у AC Evo свои страницы,
+  // и его по `acpmf_*` не проверяем.
+  if (!game.profile.legacy && game.profile.kind !== 'acevo') {
+    const detected = detectProfile(game.pages);
 
-    if (legacy) {
-      game.profile = legacy;
-      console.log('формат 1.7 — старый AC: проценты повреждений, без MAP/TC/ABS');
+    if (detected && detected !== game.profile) {
+      game.profile = detected;
+      console.log(
+        detected.kind === 'rally'
+          ? 'формат AC Rally: этап, без кругов, развала и повреждений'
+          : 'формат 1.7 — старый AC: проценты повреждений, без MAP/TC/ABS',
+      );
     }
   }
 }
@@ -567,6 +581,8 @@ function tick() {
   }
 
   const now = Date.now();
+  /** Счётчик записи: у ACC/AC/AC Rally/Rally/Evo — packetId в нуле, у AMS2 — mSequenceNumber. */
+  const packetOf = (target) => target.pages.physics.int(target.profile.packetOffset ?? 0);
 
   // Раз в секунду проверяем, что читаем живую память: страница могла исчезнуть
   // вместе с закрытой игрой, а счётчик пакетов — замереть, если маппинг остался
@@ -577,7 +593,7 @@ function tick() {
     if (game && !pageAlive(game.profile.pages.physics)) {
       dropGame('страница физики исчезла');
     } else if (game) {
-      const packet = game.pages.physics.int(0);
+      const packet = packetOf(game);
 
       if (packet !== lastPacket) {
         lastPacket = packet;
@@ -600,7 +616,7 @@ function tick() {
       return;
     }
 
-    lastPacket = game.pages.physics.int(0);
+    lastPacket = packetOf(game);
     lastPacketAt = now;
     openLog();
     ensurePages();
@@ -613,7 +629,11 @@ function tick() {
   maybeStartBroadcast(now);
   readStatics();
 
-  const car = readCar(game.profile, game.pages.physics);
+  const kind = game.profile.kind;
+  const car =
+    kind === 'ams2'
+      ? readAms2Car(game.profile, game.pages.physics)
+      : readCar(game.profile, game.pages.physics);
   const electronics = readElectronics(game.profile, game.pages);
 
   // Приборка ACC показывает баланс со смещением модели (Appendix 4): сырое
@@ -623,10 +643,18 @@ function tick() {
     electronics.brakeBias = displayBrakeBias(electronics.brakeBias, carName);
   }
   const pit = readPit(game.profile, game.pages);
-  const lap = readLap(game.profile, game.pages.graphics, gate);
-  const gap = readGap(game.profile, game.pages.graphics);
+  const lap =
+    kind === 'ams2'
+      ? readAms2Lap(game.profile, game.pages.physics)
+      : kind === 'rally'
+        ? readRallyLap(game.pages.graphics, game.pages.statics)
+        : readLap(game.profile, game.pages.graphics, gate);
+  const gap =
+    kind === 'ams2'
+      ? readAms2Gap(game.profile, game.pages.physics)
+      : readGap(game.profile, game.pages.graphics);
 
-  if (gate.justOpened) {
+  if (gate.justOpened && game.profile.graphics?.valid) {
     gate.justOpened = false;
     const offset = game.profile.graphics.valid.offset;
     console.log(`зачёт круга: поле на ${offset} ожило (${game.profile.title})`);
@@ -650,7 +678,12 @@ function tick() {
   // Нули в гараже — не замер: телефон должен показать прочерки, а не нули.
   // Настройки руля и состояние пита при этом остаются в сообщении: игра
   // отдаёт их и без движения, и это реальные значения, а не догадка.
-  if (!isLive(game.profile, car, game.pages.graphics)) {
+  const live =
+    kind === 'ams2'
+      ? isAms2Live(game.profile, game.pages.physics, car)
+      : isLive(game.profile, car, game.pages.graphics);
+
+  if (!live) {
     broadcast({ live: false, t: now, game: game.profile.id, sample: null, electronics, pit, rivals: buildRivals() });
     return;
   }

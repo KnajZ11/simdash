@@ -165,9 +165,20 @@ function buildPairingPage(addresses, port = PAIRING_PORT) {
   <h1>SIMDASH MV</h1>
   <p class="lead">Подключение телефона к ПК</p>
   ${content}
+  <section class="card" style="text-align:left">
+    <h2 style="font-size:18px">Веб-пульт в браузере</h2>
+    <p class="note" style="margin-bottom:10px">Приборка, разбор кругов и пит-волл на ПК или с телефона.</p>
+    <a id="web-link" href="http://127.0.0.1:8090/" target="_blank" rel="noreferrer" style="color:#FFB020;font-weight:700">Открыть веб-пульт: http://127.0.0.1:8090/</a>
+  </section>
   <p class="note">Не закрывайте чёрное окно <b>SIMDASH-Сервер</b>, пока играете. Если Windows спросит про доступ к сети — нажмите «Разрешить» (иначе телефон не увидит ПК). Приложение ищет ПК само по Wi-Fi или USB-модему.</p>
 </main>
 <script>
+var webLink = document.getElementById('web-link');
+if (webLink && location.hostname && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
+  var webUrl = 'http://' + location.hostname + ':8090/';
+  webLink.href = webUrl;
+  webLink.textContent = 'Открыть веб-пульт: ' + webUrl;
+}
 document.querySelectorAll('button[data-address]').forEach(function (button) {
   button.addEventListener('click', function () {
     var address = button.getAttribute('data-address');

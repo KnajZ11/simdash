@@ -23,6 +23,8 @@
  * своя; строки однобайтовые; сектора в описании нет.
  */
 
+const { AMS2 } = require('./games-extra.cjs');
+
 const WHEEL_COUNT = 4;
 /** Зон кузова в памяти пять; у старого AC валидны только первые четыре. */
 const DAMAGE_COUNT = 5;
@@ -35,6 +37,7 @@ const NO_LAP = 2147483647;
 const ACC = {
   id: 'acc',
   title: 'ACC / AC',
+  kind: 'acc',
   pages: {
     physics: 'Local\\acpmf_physics',
     graphics: 'Local\\acpmf_graphics',
@@ -208,6 +211,7 @@ const AC_FORMAT = '1.7';
 const ACEVO = {
   id: 'acevo',
   title: 'Assetto Corsa Evo',
+  kind: 'acevo',
   pages: {
     physics: 'Local\\acevo_pmf_physics',
     graphics: 'Local\\acevo_pmf_graphics',
@@ -294,7 +298,55 @@ const ACEVO = {
   damageZones: 4,
 };
 
-const GAMES = [ACC, ACEVO];
+/**
+ * Assetto Corsa Rally: те же страницы `acpmf_*`, что у ACC, но в статике
+ * пишутся только машина, трасса и длина этапа (520), а `smVersion` пуст —
+ * по этому и отличаем (см. `detectProfile`). Физика совпадает с ACC по
+ * смещениям, кроме нулевых полей: износа, развала, повреждений, подвески.
+ * Графика содержит только часы этапа, дистанцию и координаты, поэтому
+ * круг читается отдельно (`readRallyLap`).
+ */
+const ACRALLY = {
+  ...ACC,
+  id: 'acrally',
+  title: 'Assetto Corsa Rally',
+  kind: 'rally',
+  /** Отсечка в физике на 588 — тип в памяти не подтверждён, читаем оба. */
+  maxRpm: { page: 'physics', offset: 588, read: 'auto' },
+  physics: {
+    gas: 4,
+    brake: 8,
+    fuel: 12,
+    gear: 16,
+    rpms: 20,
+    steerAngle: 24,
+    speedKmh: 28,
+    wheelSlip: 56,
+    wheelsPressure: 88,
+    tyreCoreTemperature: 152,
+    brakeTemperature: 348,
+    pitLimiter: 248,
+  },
+  graphics: {
+    ...ACC.graphics,
+    deltaTime: null,
+    deltaPositive: null,
+    gapAhead: null,
+    gapBehind: null,
+    valid: null,
+  },
+  electronics: {
+    tc: { page: 'physics', offset: 204, read: 'float' },
+    abs: { page: 'physics', offset: 252, read: 'float' },
+    brakeBias: { page: 'physics', offset: 564, read: 'float' },
+  },
+  pit: undefined,
+  damage: undefined,
+  damageZones: 0,
+  suspension: undefined,
+};
+
+const GAMES = [ACC, ACEVO, AMS2];
 
 const round = (value, digits) => Number(value.toFixed(digits));
 
@@ -306,10 +358,14 @@ function lapOrNull(milliseconds) {
 /** Значения одного замера: педали, скорость, обороты, колёса. */
 function readCar(profile, physics) {
   const offset = profile.physics;
-  const wheels = (start, digits) =>
+  const wheels = (start, digits, map = (value) => value) =>
     Array.from({ length: WHEEL_COUNT }, (_, index) =>
-      round(physics.float(start + index * 4), digits),
+      round(map(physics.float(start + index * 4)), digits),
     );
+  /** Поля, которого нет в профиле игры, — `null`, а не выдуманный ноль. */
+  const fieldWheels = (start, digits, map) =>
+    start === undefined ? null : wheels(start, digits, map);
+  const damageOffset = profile.damage;
 
   return {
     gas: round(physics.float(offset.gas), 3),
@@ -323,36 +379,37 @@ function readCar(profile, physics) {
     pressure: wheels(offset.wheelsPressure, 1),
     tyres: wheels(offset.tyreCoreTemperature, 1),
     /** Развал, градусы. Игра пишет радианы — переводим. */
-    camber: Array.from({ length: WHEEL_COUNT }, (_, index) =>
-      round((physics.float(offset.camberRad + index * 4) * 180) / Math.PI, 1),
-    ),
+    camber:
+      offset.camberRad === undefined
+        ? null
+        : wheels(offset.camberRad, 1, (radians) => (radians * 180) / Math.PI),
     /**
      * Износ шины. Игра пишет остаток протектора: 1.0 у ACC, 100 у старого AC
      * (`wearScale`). Наружу идёт доля износа 0…1 — та же шкала, что у кузова.
+     * Нет поля (AC Rally) — `null`: ноль из памяти значил бы «новая шина».
      */
-    wear: Array.from({ length: WHEEL_COUNT }, (_, index) => {
-      const remaining =
-        physics.float(offset.tyreWear + index * 4) / (profile.wearScale ?? 1);
-
-      return round(Math.min(1, Math.max(0, 1 - remaining)), 3);
+    wear: fieldWheels(offset.tyreWear, 3, (remainingRaw) => {
+      const remaining = remainingRaw / (profile.wearScale ?? 1);
+      return clamp01(1 - remaining);
     }),
-    brakeTemp: Array.from({ length: WHEEL_COUNT }, (_, index) =>
-      Math.round(physics.float(offset.brakeTemperature + index * 4)),
-    ),
-    pitLimiter: physics.int(offset.pitLimiter) !== 0,
+    brakeTemp: wheels(offset.brakeTemperature, 0, Math.round),
+    pitLimiter: offset.pitLimiter === undefined ? false : physics.int(offset.pitLimiter) !== 0,
     /**
      * Зоны кузова. Игра пишет проценты 0…100 и выше (`damageScale` = 100):
      * лёгкий удар — 13, тяжёлый — 160. Делим на 100; всё, что после деления
      * выше единицы, — «в хлам»: зона не может быть разрушена на 160 %.
      * Отрицательное не трогаем: это мусор из смещения, экран даст прочерк.
      */
-    damage: Array.from({ length: DAMAGE_COUNT }, (_, index) => {
-      if (index >= (profile.damageZones ?? DAMAGE_COUNT)) return null;
+    damage:
+      damageOffset === undefined
+        ? [null, null, null, null, null]
+        : Array.from({ length: DAMAGE_COUNT }, (_, index) => {
+            if (index >= (profile.damageZones ?? DAMAGE_COUNT)) return null;
 
-      const value = physics.float(profile.damage + index * 4) / (profile.damageScale ?? 1);
+            const value = physics.float(damageOffset + index * 4) / (profile.damageScale ?? 1);
 
-      return round(Math.min(1, value), 3);
-    }),
+            return round(Math.min(1, value), 3);
+          }),
     /**
      * Подвеска: перед лев., перед прав., зад лев., зад прав. У AC Evo поля
      * нет (смещение не проверено), поэтому `null`, а не четыре нуля.
@@ -365,6 +422,8 @@ function readCar(profile, physics) {
           ),
   };
 }
+
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
 /**
  * Поле «круг зачтён». Пока оно ни разу не сказало «зачтён», считается
@@ -440,6 +499,16 @@ function readMaxRpm(profile, pages) {
   const page = pages[source.page];
   if (!page) return null;
 
+  if (source.read === 'auto') {
+    const asFloat = page.float(source.offset);
+    if (Number.isFinite(asFloat) && asFloat > 500 && asFloat < 30_000) {
+      return Math.round(asFloat);
+    }
+
+    const asInt = page.int(source.offset);
+    return asInt > 500 && asInt < 30_000 ? asInt : null;
+  }
+
   const value = source.read === 'float' ? page.float(source.offset) : page.int(source.offset);
   return value > 0 ? value : null;
 }
@@ -477,7 +546,13 @@ function readElectronics(profile, pages) {
    */
   const setting = (key) => {
     const value = read(key);
-    return Number.isInteger(value) && value >= 0 && value <= 20 ? value : null;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 20) {
+      return null;
+    }
+
+    const rounded = Math.round(value);
+    // AC Rally пишет TC/ABS float-ом (3.0) — принимаем только целые уровни.
+    return Math.abs(value - rounded) < 0.01 ? rounded : null;
   };
 
   const bias = read('brakeBias');
@@ -598,7 +673,12 @@ function readName(profile, pages, key) {
   const page = pages[source.page];
   if (!page) return '';
 
-  return page.text(source.offset, NAME_LENGTH);
+  const length = source.length ?? NAME_LENGTH;
+  const first = page.text(source.offset, length);
+  if (source.secondOffset === undefined) return first;
+
+  const second = page.text(source.secondOffset, length);
+  return [first.trim(), second.trim()].filter(Boolean).join(' - ');
 }
 
 /**
@@ -625,7 +705,17 @@ function detectProfile(pages) {
   const statics = pages.statics;
   if (!statics) return null;
 
-  return statics.text(0, 8).trim() === AC_FORMAT ? AC : null;
+  const version = statics.text(0, 8).trim();
+  if (version === AC_FORMAT) return AC;
+
+  // AC Rally держит ту же статику, но `smVersion` пуст: заполнены только
+  // машина, трасса и длина этапа (520, метры). ACC всегда пишет версию.
+  if (version === '') {
+    const stageLength = statics.float(520);
+    if (stageLength > 0 && stageLength < 200_000) return ACRALLY;
+  }
+
+  return null;
 }
 
 /**
@@ -707,6 +797,8 @@ module.exports = {
   ACC,
   AC,
   ACEVO,
+  ACRALLY,
+  AMS2,
   AC_FORMAT,
   NAME_LENGTH,
   detectProfile,

@@ -5,4 +5,4 @@
  * чтобы значения не разъезжались.
  */
 export const APP_NAME = 'SIMDASH MV';
-export const APP_VERSION = '1.1.9';
+export const APP_VERSION = '1.2.0';

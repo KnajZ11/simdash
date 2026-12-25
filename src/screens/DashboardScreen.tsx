@@ -222,7 +222,7 @@ function LapPanel({
         />
       </View>
       <View style={styles.panelRow}>
-        <Cell label="LAPS" size="small" value={lap ? String(lap.count) : undefined} />
+        <Cell label="LAPS" size="small" value={lap && lap.count !== null ? String(lap.count) : undefined} />
         <Cell
           label="POS"
           size="small"
@@ -345,7 +345,9 @@ function Trace({ history }: { history: Sample[] }) {
  * и тормоза, угол поворота руля. Данных нет — линии на нуле, значения прочерком.
  */
 function DriveRow({ data, history }: { data: Sample | null; history: Sample[] }) {
-  const degrees = data ? Math.round((data.steer * 180) / Math.PI) : 0;
+  const steer = data?.steer ?? null;
+  const steerText = formatSteer(steer);
+  const degrees = steer === null ? 0 : Math.round((steer * 180) / Math.PI);
 
   return (
     <View style={styles.driveRow}>
@@ -365,8 +367,8 @@ function DriveRow({ data, history }: { data: Sample | null; history: Sample[] })
           </View>
         </View>
         <View style={styles.steerText}>
-          <Text style={[styles.steerValue, !data && styles.valueEmpty]}>
-            {data ? formatSteer(data.steer) : EMPTY}
+          <Text style={[styles.steerValue, steerText === undefined && styles.valueEmpty]}>
+            {steerText ?? EMPTY}
           </Text>
           <Text style={styles.steerLabel}>STEER</Text>
         </View>

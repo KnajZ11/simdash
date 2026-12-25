@@ -47,6 +47,7 @@ $files = @(
   "telemetry-server.cjs",
   "discovery.cjs",
   "games.cjs",
+  "games-extra.cjs",
   "shared-memory.cjs",
   "broadcast.cjs",
   "pairing.cjs",
@@ -54,6 +55,14 @@ $files = @(
 )
 foreach ($file in $files) {
   Copy-Item (Join-Path $serverDir $file) (Join-Path $appDir $file)
+}
+
+# Rust-сервер веб-пульта (если уже собран в dist\SIMDASH-Web.exe).
+$webExe = Join-Path $distDir "SIMDASH-Web.exe"
+if (Test-Path $webExe) {
+  Copy-Item $webExe (Join-Path $stageDir "SIMDASH-Web.exe")
+} else {
+  Write-Host "Внимание: $webExe не найден — архив соберётся без веб-пульта."
 }
 
 # Только нужные зависимости сервера: koffi, ws, qrcode-terminal и их хвосты.
@@ -77,8 +86,15 @@ SIMDASH MV — сервер телеметрии для ПК (Windows 64 бит)
    (галочка «Частные сети»). Без этого телефон не увидит ПК.
 4. Откроется браузер со страницей подключения: крупный QR-код и адрес.
    Если браузер не открылся — зайдите вручную на http://127.0.0.1:8089
-5. Запустите игру (ACC, Assetto Corsa или AC Evo) и заезд.
+5. Запустите игру (ACC, AC, AC Evo, AC Rally или AMS2) и заезд.
    Чёрное окно «SIMDASH Сервер» не закрывайте, пока играете.
+   Для AMS2 включите в настройках игры общую память в режиме Project CARS 2.
+
+Веб-пульт в браузере (телеметрия, круги, пит-волл)
+-------------------------------------------------
+SIMDASH-Web.exe запускается вместе с сервером и работает на порту 8090.
+На ПК: http://127.0.0.1:8090/ (ссылка есть и на странице подключения).
+С телефона в той же сети: http://<IP ПК>:8090/ — адрес напечатан в чёрном окне.
 
 Как подключить телефон
 -----------------------

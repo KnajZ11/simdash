@@ -88,6 +88,7 @@ test('страница подключения: QR, адрес, шаги и от�
   assert.ok(page.includes('data-address="192.168.100.137:8088"'));
   assert.ok(page.includes('Сканировать QR'));
   assert.ok(page.includes('Разрешить'));
+  assert.ok(page.includes('Веб-пульт'));
 
   const empty = buildPairingPage([], 8088);
   assert.ok(empty.includes('ПК не видит сеть'));

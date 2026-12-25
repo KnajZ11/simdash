@@ -124,7 +124,7 @@ test('диагностика: подключение и связь без игр
   );
   assert.equal(noGame.severity, 'warn');
   assert.equal(noGame.title, 'ПК на связи, игра не найдена');
-  assert.match(noGame.explanation, /ACC, AC или AC Evo/);
+  assert.match(noGame.explanation, /ACC, AC, AC Evo, AC Rally или AMS2/);
   assert.equal(noGame.checks.find((check) => check.id === 'game')?.status, 'warn');
 });
 
@@ -243,6 +243,8 @@ test('формат времени и имена игр', () => {
   assert.equal(gameLabel('acc'), 'ACC');
   assert.equal(gameLabel('ac'), 'AC');
   assert.equal(gameLabel('acevo'), 'AC Evo');
+  assert.equal(gameLabel('acrally'), 'AC Rally');
+  assert.equal(gameLabel('ams2'), 'AMS2');
   assert.equal(gameLabel('fake'), 'тестовый круг (fake)');
   assert.equal(gameLabel(null), 'не найдена');
 });

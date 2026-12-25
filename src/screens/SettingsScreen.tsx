@@ -71,8 +71,8 @@ export function SettingsScreen({
         <Text style={styles.aboutTitle}>{appVersionLabel}</Text>
         <Text style={styles.aboutText}>
           Приборка и калькулятор топлива для Assetto Corsa Competizione, Assetto
-          Corsa и Assetto Corsa Evo. Работает по локальной сети, без
-          Google-сервисов.
+          Corsa, AC Evo, AC Rally и Automobilista 2. Работает по локальной сети,
+          без Google-сервисов.
         </Text>
         <Text style={styles.version}>Версия {appVersion}</Text>
       </View>

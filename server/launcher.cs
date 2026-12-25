@@ -33,6 +33,7 @@ internal static class Program
         string nodePath = Path.Combine(root, Path.Combine("runtime", "node.exe"));
         string appDir = Path.Combine(root, "app");
         string serverPath = Path.Combine(appDir, "telemetry-server.cjs");
+        string webPath = Path.Combine(root, "SIMDASH-Web.exe");
 
         Console.WriteLine();
         Console.WriteLine("  SIMDASH MV — сервер телеметрии");
@@ -54,6 +55,27 @@ internal static class Program
         Console.WriteLine("  Если Windows спросит про доступ к сети — нажмите «Разрешить».");
         Console.WriteLine("  Это чёрное окно не закрывайте, пока играете.");
         Console.WriteLine();
+
+        Process webProcess = null;
+        if (File.Exists(webPath))
+        {
+            try
+            {
+                ProcessStartInfo webInfo = new ProcessStartInfo();
+                webInfo.FileName = webPath;
+                webInfo.Arguments = "--port 8090 --host 0.0.0.0";
+                webInfo.WorkingDirectory = root;
+                webInfo.UseShellExecute = false;
+                webProcess = Process.Start(webInfo);
+                Console.WriteLine("  Веб-пульт (телеметрия, круги, пит-волл): http://127.0.0.1:8090/");
+                Console.WriteLine("  С телефона — http://<IP ПК>:8090/ (ссылка есть на странице подключения).");
+                Console.WriteLine();
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("  Веб-пульт не запустился: " + error.Message);
+            }
+        }
 
         ProcessStartInfo info = new ProcessStartInfo();
         info.FileName = nodePath;
@@ -83,6 +105,21 @@ internal static class Program
         process.WaitForExit();
         int code = process.ExitCode;
         process.Dispose();
+
+        if (webProcess != null)
+        {
+            try
+            {
+                if (!webProcess.HasExited)
+                {
+                    webProcess.Kill();
+                }
+            }
+            catch
+            {
+            }
+            webProcess.Dispose();
+        }
 
         if (code != 0)
         {
